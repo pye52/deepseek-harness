@@ -639,7 +639,11 @@ export class LocalSandboxProvider extends SandboxProvider {
     const override = this.internals.windowsAclRunnerArgs
     if (override !== undefined) return override
     const builtEntry = this.internals.windowsAclRunnerEntry ?? fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-sandbox-windows-acl/runner'))
-    if (existsSync(builtEntry)) return [process.execPath, builtEntry]
+    if (existsSync(builtEntry)) {
+      const node = process.env.DSH_NODE_EXECUTABLE
+      if (node === undefined) return [process.execPath, builtEntry]
+      return [node, builtEntry.replace(/\.asar(?=[\\/])/u, '.asar.unpacked')]
+    }
     const sourceEntry = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-sandbox-windows-acl/src/runner.ts'))
     const sourceConfig = fileURLToPath(new URL('../../../../tsconfig.base.json', import.meta.url))
     const registration = `import { register } from ${JSON.stringify(import.meta.resolve('tsx/esm/api'))}; register({ tsconfig: ${JSON.stringify(sourceConfig)} });`
