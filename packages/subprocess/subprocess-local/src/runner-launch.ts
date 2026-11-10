@@ -31,7 +31,10 @@ export function spawnRunnerInvocation(): RunnerInvocation {
   /* v8 ignore next -- built-artifact smoke imports the emitted JavaScript runner entry;
    * source-unit coverage cannot change import.meta.url. */
   if (extname(fileURLToPath(import.meta.url)) !== '.ts') {
-    return [process.execPath, fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-subprocess-local/runner'))]
+    const entry = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-subprocess-local/runner'))
+    const node = process.env.DSH_NODE_EXECUTABLE
+    if (node === undefined) return [process.execPath, entry]
+    return [node, entry.replace(/\.asar(?=[\\/])/u, '.asar.unpacked')]
   }
   return [
     process.execPath,
