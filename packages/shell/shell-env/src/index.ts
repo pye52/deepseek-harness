@@ -169,7 +169,9 @@ export class ShellEnvRegistry extends Service {
     // A single-executable application runs its embedded entry instead of a script argument. The
     // browser worker image answers no `node:sea`, so the module is looked up at run time.
     const sea = process.getBuiltinModule('node:sea') as typeof import('node:sea') | undefined
-    if (sea === undefined || !sea.isSea()) values[DSH_NODE_EXECUTABLE_KEY] = process.execPath
+    if (sea === undefined || !sea.isSea()) {
+      values[DSH_NODE_EXECUTABLE_KEY] = process.env[DSH_NODE_EXECUTABLE_KEY] ?? process.execPath
+    }
     if (execution.agent !== undefined) {
       values[DSH_SESSION_ID_KEY] = execution.agent.session.header.id
     }
