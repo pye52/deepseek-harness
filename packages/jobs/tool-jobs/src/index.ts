@@ -24,6 +24,20 @@ import type {} from '@deepseek-ai/dsh-agent'
 import { publicJob, renderModelDelta, statusLine } from './render.ts'
 import type { PublicJobSnapshot } from './render.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
+
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /**
+     * Return a reason to release a wait without cancelling the job or consuming input.
+     * @param agent - The agent waiting for job output.
+     * @param jobId - The job being read.
+     * @returns A reason to display, or undefined to keep waiting.
+     * @mode bail
+     */
+    'jobs/release-wait'(agent: Agent, jobId: string): string | undefined
+  }
+}
+
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
     'tool-jobs': { kind: 'tool-jobs' } & ContextFormed
@@ -485,14 +499,13 @@ export function apply(ctx: Context, config: Config): void {
           // raised by the user-input entry points) should let waiters subscribe
           // and decide locally instead. Tracked in #5965.
           const checkInput = (): void => {
-            // Only a user-authored message releases the wait. Other current-step
-            // inputs — completion notices and injected context — stay queued for
-            // the next step instead of interrupting a wait the user did not.
-            if (agent === undefined || !agent.inbox.nextStep.some(message => message.source.kind === 'user')) return
-            if (endReleasedRead === undefined) {
-              endReleasedRead = beginReleasedRead(id)
-              releasedBy = 'user steered'
-            }
+            if (!agent || input.signal.aborted || !agent.inbox.nextStep.length) return
+            const reason = agent.inbox.nextStep.some(message => message.source.kind === 'user')
+              ? 'user steered'
+              : ctx.bail('jobs/release-wait', agent, id)
+            if (!reason) return
+            endReleasedRead = beginReleasedRead(id)
+            releasedBy = reason
             input.abort()
           }
           // Subscribe before reading pending input; each parallel wait owns its
